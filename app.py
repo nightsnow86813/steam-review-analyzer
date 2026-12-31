@@ -9,14 +9,6 @@ st.set_page_config(page_title="Steam 遊戲評論與情報分析器", page_icon=
 st.title("🎮 Steam 遊戲評論與官方情報分析工具")
 st.markdown("輸入**遊戲中英文名稱**（或 App ID），自動搜尋對應遊戲、即時在線人數、官方公告與玩家真實口碑！")
 
-DEMO_REVIEWS = [
-    {"voted_up": True, "author": {"playtime_forever": 3420}, "review": "美術與戰鬥打擊感堪稱頂級，Boss 戰設計非常有挑戰性，每個章節的過場動畫都讓人驚豔！"},
-    {"voted_up": True, "author": {"playtime_forever": 5100}, "review": "劇情深度很夠，配樂跟環境氛圍營造極佳，雖然部分地圖沒有小地圖容易迷路，但整體瑕不掩瑜。"},
-    {"voted_up": False, "author": {"playtime_forever": 95}, "review": "優化太差了，一進戰鬥就嚴重掉幀閃退，建議等官方發布效能補丁再入手。"},
-    {"voted_up": True, "author": {"playtime_forever": 2880}, "review": "難度適中，技能樹可以隨時免費重置這點非常人性化，對動作遊戲新手很友善。"},
-    {"voted_up": False, "author": {"playtime_forever": 4800}, "review": "後期關卡明顯趕工，空氣牆太多嚴重影響探索體驗，希望後續更新能改善地圖引導。"}
-]
-
 def search_games_by_name(keyword):
     clean_kw = str(keyword).strip()
     if not clean_kw:
@@ -34,7 +26,7 @@ def search_games_by_name(keyword):
         return []
 
 with st.sidebar:
-    st.header("⚙️ 搜尋與資料源設定")
+    st.header("⚙️ 搜尋與分析設定")
     search_query = st.text_input("🔍 輸入遊戲名稱 (或 App ID)", value="黑神話：悟空", help="支援繁中、簡中、英文遊戲名稱，或直接輸入純數字 ID")
     
     matched_games = search_games_by_name(search_query)
@@ -49,21 +41,18 @@ with st.sidebar:
         st.warning("⚠️ 找不到相關遊戲，請嘗試更換關鍵字或直接輸入數字 App ID。")
         app_id = "2358720"
 
-    data_source = st.radio("評論資料來源", ["🌐 線上即時抓取 (Steam API)", "📦 內建範例資料庫 (Demo 模式)"], index=0)
     lang_mode = st.selectbox(
         "評論語言範圍",
         ["chinese_only", "all_languages"],
-        format_func=lambda x: "🇹🇼 繁體＋簡體中文評論 (推薦)" if x == "chinese_only" else "🌍 全球所有語言評論",
-        disabled=(data_source.startswith("📦"))
+        format_func=lambda x: "🇹🇼 繁體＋簡體中文評論 (推薦)" if x == "chinese_only" else "🌍 全球所有語言評論"
     )
     filter_options = list((0, 1))
     review_filter = st.selectbox(
         "評論排序方式",
         filter_options,
-        format_func=lambda x: "🔥 綜合最相關 (Helpful)" if x == 0 else "🕒 最新發布評論 (Recent)",
-        disabled=(data_source.startswith("📦"))
+        format_func=lambda x: "🔥 綜合最相關 (Helpful)" if x == 0 else "🕒 最新發布評論 (Recent)"
     )
-    num_reviews = st.slider("抓取評論數量", 50, 200, 100, 50, disabled=(data_source.startswith("📦")))
+    num_reviews = st.slider("抓取評論數量", 50, 200, 100, 50)
     analyze_btn = st.button("🚀 開始抓取並分析", type="primary", use_container_width=True)
 
 def fetch_game_metadata(app_id):
@@ -136,7 +125,7 @@ if analyze_btn:
     with st.spinner("正在辨識遊戲資訊並抓取玩家評論..."):
         game_meta = fetch_game_metadata(app_id)
         online_players, news_list = fetch_steam_web_api(app_id)
-        reviews = DEMO_REVIEWS if data_source.startswith("📦") else fetch_steam_reviews(app_id, num_reviews, review_filter, lang_mode)
+        reviews = fetch_steam_reviews(app_id, num_reviews, review_filter, lang_mode)
 
     st.divider()
     c1, c2 = st.columns([1, 2.5])
