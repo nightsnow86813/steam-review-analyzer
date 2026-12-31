@@ -121,11 +121,25 @@ def fetch_steam_reviews(app_id, total_target, sort_filter, lang_mode):
             break
     return all_reviews[:total_target]
 
+# 點擊搜尋按鈕時，把抓取結果存入 st.session_state 記憶起來
 if analyze_btn:
     with st.spinner("正在辨識遊戲資訊並抓取玩家評論..."):
-        game_meta = fetch_game_metadata(app_id)
-        online_players, news_list = fetch_steam_web_api(app_id)
-        reviews = fetch_steam_reviews(app_id, num_reviews, review_filter, lang_mode)
+        st.session_state["analysis_data"] = {
+            "app_id": str(app_id).strip(),
+            "game_meta": fetch_game_metadata(app_id),
+            "online_players": fetch_steam_web_api(app_id)[0],
+            "news_list": fetch_steam_web_api(app_id)[1],
+            "reviews": fetch_steam_reviews(app_id, num_reviews, review_filter, lang_mode)
+        }
+
+# 只要記憶體裡有分析資料，就持續渲染畫面（切換 radio 篩選時也不會消失）
+if "analysis_data" in st.session_state:
+    saved = st.session_state["analysis_data"]
+    game_meta = saved["game_meta"]
+    online_players = saved["online_players"]
+    news_list = saved["news_list"]
+    reviews = saved["reviews"]
+    current_id = saved["app_id"]
 
     st.divider()
     c1, c2 = st.columns([1, 2.5])
@@ -134,7 +148,7 @@ if analyze_btn:
             st.image(game_meta["header_image"], use_container_width=True)
     with c2:
         st.header(f"🕹️ {game_meta['name']}")
-        st.caption(f"Steam App ID: `{str(app_id).strip()}`")
+        st.caption(f"Steam App ID: `{current_id}`")
         if game_meta["short_description"]:
             st.write(game_meta["short_description"])
 
@@ -170,7 +184,7 @@ if analyze_btn:
         col_left, col_right = st.columns(2)
         with col_left:
             st.subheader("📈 好評 vs 負評比例")
-            st.bar_chart(pd.DataFrame({"評價類型": ["👍 推薦", "👎 不推薦"], "數量": [pos_count, neg_count]}).set_index("評價類型"))
+            st.bar_chart(pd.DataFrame({"評價類型": ["👍 推薦", "👎 不推薦"], "數量": [pos_count, neg_count]}).set_index("評價類型"), horizontal=True)
         with col_right:
             st.subheader("⏱️ 玩家平均遊玩時數分析")
             avg_pos = round(df[df["is_positive"] == True]["遊玩時數(小時)"].mean(), 1)
@@ -184,7 +198,7 @@ if analyze_btn:
         kw_counts = {k: int(df["評論內容"].str.contains(v, case=False, regex=True).sum()) for k, v in keywords.items()}
         kw_counts = {k: v for k, v in kw_counts.items() if v > 0}
         if kw_counts:
-            st.bar_chart(pd.DataFrame(list(kw_counts.items()), columns=["討論主題", "提及次數"]).sort_values(by="提及次數", ascending=False).set_index("討論主題"))
+            st.bar_chart(pd.DataFrame(list(kw_counts.items()), columns=["討論主題", "提及次數"]).sort_values(by="提及次數", ascending=False).set_index("討論主題"), horizontal=True)
 
         st.divider()
         st.subheader(f"💬 玩家真實評論明細 (顯示全部 {total} 則)")
